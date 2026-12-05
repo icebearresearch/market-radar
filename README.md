@@ -6,7 +6,8 @@ Track crypto price momentum and unusual trading volume, create custom alerts, an
 
 ## Features
 
-- Live Binance Spot markets quoted in USDT, with charts and a watchlist.
+- Up to 200 live Binance Spot/USDT markets, with charts, search and a watchlist.
+- Market selection refreshes every 15 minutes: enabled single-market rules take priority, up to 20 places prioritize newly detected listings for 24 hours, and remaining places follow 24-hour quote volume. Non-trading pairs and configured stablecoin bases are excluded. If more than 200 markets have enabled rules, only the first 200 eligible symbols alphabetically are selected; rules outside coverage cannot trigger.
 - Independent price and volume windows from 1 to 60 minutes.
 - Price-only, volume-only or combined alerts, with volume floors and cooldowns.
 - Browser notifications and optional Telegram delivery.

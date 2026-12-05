@@ -3,12 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { defaultRule, ruleInputSchema, MINUTE, type Snapshot } from '../shared/model.js';
 import { replayMarkets, runReplay } from './replay.js';
-import { universe } from './universe.js';
 import { deploymentRouter } from './deployment.js';
 
 try { process.loadEnvFile(); } catch { /* .env is optional. */ }
 import { store, reporter, gno, feed, telegram } from './runtime.js';
-import { readState, cloudMarkets, cloudFeed, type CloudState } from './cloud-state.js';
+import { readState, readHistories, cloudMarkets, cloudFeed, type CloudState } from './cloud-state.js';
 import { ReportingStore } from './reporting-store.js';
 import { hashSchema } from '../shared/reporting.js';
 let cloud:CloudState|null=null;
@@ -37,7 +36,7 @@ const querySchema = z.object({
 app.use('/api/deployment', deploymentRouter);
 app.use('/api/telegram',telegram.router);
 app.use('/api/reporting',async(req,_res,next)=>{
-  if(process.env.RADAR_CLOUD_MODE==='api'){try{cloud=await readState();reporter.restoreRuntime({...cloud.reporter,available:cloud.reporter.available&&Date.now()-cloud.updatedAt<90000});if(req.path==='/prepare')for(const [symbol,candles] of Object.entries(cloud.histories))await store.saveCandles(symbol,candles);}catch{reporter.restoreRuntime({available:false,address:'',balance:'',error:'Cloud scanner has not published a fresh heartbeat yet'});}}
+  if(process.env.RADAR_CLOUD_MODE==='api'){try{cloud=await readState();reporter.restoreRuntime({...cloud.reporter,available:cloud.reporter.available&&Date.now()-cloud.updatedAt<90000});if(req.path==='/prepare'){const rule=(await store.rules(z.string().parse(_res.locals.owner))).find(r=>r.id===req.body?.ruleId);if(rule)for(const [symbol,candles] of Object.entries(await readHistories(cloud,rule.symbol)))if(symbol===rule.symbol)await store.saveCandles(symbol,candles);}}catch{reporter.restoreRuntime({available:false,address:'',balance:'',error:'Cloud scanner has not published a fresh heartbeat yet'});}}
   next();
 },reporter.router);
 app.get('/api/health', async (_req,res)=>{if(process.env.RADAR_CLOUD_MODE==='api'){try{cloud=await readState();}catch{cloud=null;}}res.json({status:'ok',storage:process.env.RADAR_DATA_URL?'sites':'local',feed:cloud?cloudFeed(cloud):feed.status(),gno:(cloud?.gno??gno.state).status,workerUpdatedAt:cloud?.updatedAt??null});});
@@ -54,22 +53,31 @@ app.get('/api/snapshot', async (req, res) => {
   const snapshot: Snapshot = {
     mode, now, source: mode === 'live' ? 'Binance Spot · USDT pairs' : 'Synthetic scenario · not market history',
     feed: mode === 'live' ? (cloud?cloudFeed(cloud):feed.status()) : { status: 'live', message: 'Deterministic demo · isolated from live alerts', updatedAt: end },
-    markets: mode === 'live' ? (cloud?cloudMarkets(cloud,priceMinutes,volumeMinutes):feed.markets(priceMinutes,volumeMinutes)) : replayMarkets(priceMinutes, volumeMinutes, end),
+    markets: mode === 'live' ? (cloud?await cloudMarkets(cloud,priceMinutes,volumeMinutes):feed.markets(priceMinutes,volumeMinutes)) : replayMarkets(priceMinutes, volumeMinutes, end),
     rules, alerts: mode === 'live' ? await store.alerts(owner) : runReplay(rules, end, 'scenario'), gno: cloud?.gno ?? gno.state,
   };
   res.json(snapshot);
+});
+app.get('/api/markets/:symbol/candles',async(req,res)=>{
+  const symbol=z.string().regex(/^[A-Z0-9]{2,20}USDT$/).parse(req.params.symbol);
+  if(process.env.RADAR_CLOUD_MODE==='api'){
+    const state=await readState();if(!state.markets.some(m=>m.symbol===symbol)){res.status(404).json({error:'Market not found'});return;}
+    res.json((await readHistories(state,symbol))[symbol]?.slice(-120)??[]);
+  }else{if(!feed.supports(symbol)){res.status(404).json({error:'Market not found'});return;}res.json((await store.candles(symbol)).slice(-120));}
 });
 app.post('/api/rules', async (req, res) => {
   const owner = z.string().parse(res.locals.owner);
   if ((await store.rules(owner)).length >= 20) { res.status(400).json({ error: 'Maximum 20 rules per browser profile' }); return; }
   const rule = ruleInputSchema.parse(req.body);
-  if (rule.symbol !== '*' && !universe.some(c => c.symbol === rule.symbol)) { res.status(400).json({ error: 'Unsupported market' }); return; }
+  if (rule.symbol !== '*' && !(process.env.RADAR_CLOUD_MODE==='api'?(await readState()).markets.some(m=>m.symbol===rule.symbol):feed.supports(rule.symbol))) { res.status(400).json({ error: 'Unsupported market' }); return; }
   res.status(201).json(await store.saveRule(owner, rule));
 });
 app.put('/api/rules/:id', async (req, res) => {
   const owner = z.string().parse(res.locals.owner);
   if (!(await store.rules(owner)).some(r => r.id === req.params.id)) { res.status(404).json({ error: 'Rule not found' }); return; }
-  res.json(await store.saveRule(owner, ruleInputSchema.parse(req.body), req.params.id));
+  const rule=ruleInputSchema.parse(req.body);
+  if(rule.enabled&&rule.symbol!=='*'&&!(process.env.RADAR_CLOUD_MODE==='api'?(await readState()).markets.some(m=>m.symbol===rule.symbol):feed.supports(rule.symbol))){res.status(400).json({error:'Unsupported market'});return;}
+  res.json(await store.saveRule(owner, rule, req.params.id));
 });
 app.delete('/api/rules/:id', async (req, res) => { await store.deleteRule(z.string().parse(res.locals.owner), req.params.id); res.status(204).end(); });
 app.get('/api/gno/receipt', async (_req, res) => {

@@ -18,3 +18,25 @@ export const universe = [
   ['HBAR', 'Hedera', '#c9ccd4'], ['XLM', 'Stellar', '#d4dae4'], ['IMX', 'Immutable', '#b0b3e5'],
   ['POL', 'Polygon', '#9674ee'],
 ].map(([base = '', name = '', color = '']) => ({ base, name, color, symbol: `${base}USDT` }));
+
+export type Coin = (typeof universe)[number];
+export const MARKET_LIMIT = 200;
+export const CATALOG_REFRESH_MS = 15 * 60_000;
+export const NEW_LISTING_MS = 24 * 60 * 60_000;
+const stableBases = new Set(['USDC', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'USDD', 'EUR', 'EURI', 'AEUR', 'USD1', 'USDE']);
+export type ExchangeMarket = { symbol: string; baseAsset: string; quoteAsset: string; status: string; isSpotTradingAllowed: boolean };
+export function eligibleMarkets(markets: ExchangeMarket[]) {
+  return markets.filter(m => m.status === 'TRADING' && m.isSpotTradingAllowed && m.quoteAsset === 'USDT'
+    && /^[A-Z0-9]{2,20}$/.test(m.baseAsset) && m.symbol === `${m.baseAsset}USDT` && !stableBases.has(m.baseAsset));
+}
+export function selectMarkets(markets: ExchangeMarket[], volumes: Map<string, number>, pinned: string[], recent: string[]): Coin[] {
+  const eligible = eligibleMarkets(markets);
+  const bySymbol = new Map(eligible.map(m => [m.symbol, m]));
+  const ranked = [...eligible].sort((a,b) => (volumes.get(b.symbol) ?? 0) - (volumes.get(a.symbol) ?? 0) || a.symbol.localeCompare(b.symbol));
+  const symbols = [...new Set([...pinned.filter(s => bySymbol.has(s)).sort(), ...recent.filter(s => bySymbol.has(s)).slice(0,20), ...ranked.map(m => m.symbol)])].slice(0, MARKET_LIMIT);
+  return symbols.flatMap(symbol => {
+    const market = bySymbol.get(symbol);
+    if (!market) return [];
+    return [universe.find(c => c.symbol === symbol) ?? {symbol, base: market.baseAsset, name: market.baseAsset, color: '#8e9ef7'}];
+  });
+}

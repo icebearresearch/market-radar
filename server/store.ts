@@ -26,6 +26,10 @@ export class Store {
     const last=candles.at(-1);
     await this.db.batch([...candles.map(c=>({sql:'INSERT OR REPLACE INTO candles VALUES(?,?,?)',params:[symbol,c.time,JSON.stringify(c)]})),{sql:'DELETE FROM candles WHERE symbol=? AND time<?',params:[symbol,(last?.time??0)-1400*60_000]}]);
   }
+  async retainMarkets(symbols: Set<string>) {
+    for (const symbol of this.history.keys()) if (!symbols.has(symbol)) this.history.delete(symbol);
+    if (!process.env.RADAR_DATA_URL && symbols.size) await this.db.rows(`DELETE FROM candles WHERE symbol NOT IN (${[...symbols].map(() => '?').join(',')})`, ...symbols);
+  }
   histories(){return Object.fromEntries(this.history);}
   async rules(owner:string){return (await this.db.rows('SELECT data FROM rules WHERE owner=?',owner)).map(row=>ruleSchema.parse(json(row.data)));}
   async allRules(){return (await this.db.rows('SELECT owner,data FROM rules')).map(row=>({owner:z.string().parse(row.owner),rule:ruleSchema.parse(json(row.data))}));}

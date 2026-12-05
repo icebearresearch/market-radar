@@ -16,3 +16,5 @@ dialog{background:#11191d;color:#dfe8dd;border:1px solid #3c4a3e;border-radius:1
 .receipt-page{max-width:960px;margin:0 auto;padding:40px 24px}.receipt-page>.eyebrow{display:block;margin-top:40px}.receipt-page h1{font-size:clamp(2rem,5vw,3.8rem)}.receipt-page>p{line-height:1.7}.receipt-page code{overflow-wrap:anywhere}.receipt-metrics{display:flex;flex-wrap:wrap;gap:32px;margin:24px 0}.receipt-metrics strong{display:block;font-size:1.8rem}.receipt-metrics small{display:block}.receipt-page .reporting-list a{display:block}
 
 .signal-record .alert-card{width:100%}.delivery-state{padding:8px 12px;font-size:.8rem;line-height:1.5;color:var(--muted)}.delivery-state a{display:block}.delivery-state small{display:block}
+
+.pagination{display:flex;gap:8px}.pagination button:disabled{opacity:.4;cursor:default}

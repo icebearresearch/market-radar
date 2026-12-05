@@ -16,9 +16,9 @@ flowchart LR
 ## Responsibilities
 
 - D1 stores browser rules, trigger state, immutable evidence records, signed transaction outbox, Telegram pairings and delivery jobs.
-- R2 stores compressed current market history and the scanner heartbeat. History is rebuildable from Binance. Evidence in D1 is frozen per report.
+- R2 stores a lightweight market snapshot and four compressed history shards. Each shard alternates between two bounded object slots; a SHA-256 reference rejects overwritten or mismatched history. Unchanged shards are not written again. Startup restores history before requesting missing Binance candles. Evidence in D1 is frozen per report.
 - The scanner consumes closed one-minute candles, calculates alerts, publishes snapshots every 15 seconds and submits eligible Gno reports. One database lease coordinates overlapping deploys. A reporter with less than 60 seconds of lease validity cannot broadcast.
-- API functions handle browser requests without starting scanners. They recompute metrics for the selected 1–60 minute windows from the stored history. A heartbeat older than 90 seconds marks the feed degraded and disables new reporting setup.
+- API functions handle browser requests without starting scanners. The default 5-minute view uses precomputed metrics; other windows load cached history shards. Overview charts carry 30 candles per market and a detail request loads 120 candles for the selected market. A heartbeat older than 90 seconds marks the feed degraded and disables new reporting setup.
 - The Go helper can only sign `SubmitReport` on the configured Onyx realm. It cannot sign transfers or arbitrary contract calls. It also decodes confirmed rule transactions.
 
 ## Build and deploy

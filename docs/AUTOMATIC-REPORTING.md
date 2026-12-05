@@ -1,6 +1,6 @@
 # Automatic market reporting on Onyx
 
-The dashboard connects Adena and asks the owner to sign a public single-market rule. A separate reporter pays testnet fees and submits matching Binance Spot observations. The owner does not sign each observation. This implementation is pinned to `onyx-1` and the deployed `market_radar_v1` realm in `shared/reporting.ts` and `tools/reporter/main.go tools/reporter/key_windows.go`.
+The dashboard connects Adena and asks the owner to sign a public single-market rule. A separate reporter pays testnet fees and submits matching Binance Spot observations. The owner does not sign each observation. This implementation is pinned to `onyx-1` and the deployed `market_radar_v1` realm in `shared/reporting.ts` and `tools/reporter/main.go`.
 
 ## Verified live result — December 6, 2026
 
@@ -31,7 +31,7 @@ If rule creation confirms but linking is interrupted, **Finish linking confirmed
 
 ## Install the Windows signer on another machine
 
-Requires Go compatible with Gno v1.8.1, Node.js 24+, Git and Windows. This helper uses Windows DPAPI and does not run on Linux. The already configured workstation has its binary and encrypted key outside the repository.
+Requires Go compatible with Gno v1.8.1, Node.js 24+, Git and Windows. The Windows key adapter uses DPAPI; the cloud deployment uses the separate Linux adapter. The already configured workstation has its binary and encrypted key outside the repository.
 
 In PowerShell, replace the source path with your checkout. Build against the official pinned Gno checkout:
 

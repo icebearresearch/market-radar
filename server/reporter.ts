@@ -163,7 +163,8 @@ export class Reporter {
       const tx=await transaction(txHash);
       if(!tx){res.status(409).json({error:'Waiting for Onyx confirmation; retry linking this transaction'});return;}
       if(tx.tx_result.ResponseBase.Error)throw new Error('Rule transaction failed on-chain');
-      verifyRuleTransaction(await signer({action:'decode',tx:tx.tx}),draft);
+      const decoded=await signer({action:'decode',tx:tx.tx});
+      try{verifyRuleTransaction(decoded,draft);}catch{res.status(400).json({error:'Confirmed transaction does not match this rule and reporter'});return;}
       const binding:Binding={...draft,chainRuleId:returnedId(tx.tx_result.ResponseBase.Data),txHash};
       const info=await queryString(ONYX_RPC,`${ONYX_REALM}.RuleInfo(${binding.chainRuleId})`);
       if(info.text!==`${draft.wallet}|${draft.reporter}|${draft.market}|1|true`)throw new Error('On-chain owner, reporter or version mismatch');

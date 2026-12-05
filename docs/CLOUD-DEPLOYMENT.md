@@ -1,8 +1,6 @@
 # Vercel + Sites
 
-Public dashboard: https://market-radar-lake.vercel.app/
-
-The Vercel project is `photo-booth-test/market-radar`. The Sites data service is owner-private. Keep that access policy: its SQL/object endpoints are exclusively for authenticated backend calls.
+Self-hosting reference for a Vercel application with a private Sites storage service. Keep the storage service owner-private: its SQL and object endpoints require server-to-server authentication.
 
 ```mermaid
 flowchart LR
@@ -32,7 +30,7 @@ npm ci
 npm run build:signer
 npm test
 npm run build
-vercel link --project market-radar --scope photo-booth-test
+vercel link
 vercel project inspect --non-interactive
 vercel deploy --prod
 ```
@@ -50,16 +48,12 @@ Set these runtime environment variables before deployment:
 
 Windows local reporting retains its existing DPAPI-encrypted key outside the repository. Never commit keys, `.env` files, database files, source-access credentials or Vercel environment downloads.
 
-The Sites source is under `services/sites-data`. Its hosting manifest attaches D1 and R2. Ordered SQL migrations are under `drizzle`; build with `node build.mjs`, then publish through Sites. Migration files already applied to hosted storage must not be modified.
+The Sites source is under `services/sites-data`. Copy `.openai/hosting.example.json` to `.openai/hosting.json` and replace `YOUR_SITES_PROJECT_ID` with your own private Site ID. This local manifest is ignored by Git and attaches D1 and R2. Ordered SQL migrations are under `drizzle`; build with `node build.mjs`, then publish through Sites. Migration files already applied to hosted storage must not be modified.
 
-## Free-tier operation
+## Hosting limits
 
-The scanner uses one 1 GiB instance in Singapore. Vercel Hobby currently grants 420 GB-hours of provisioned memory and five active CPU-hours per month. This does **not** cover continuous operation for a whole month; Vercel stops daemons when either quota is exhausted. Monitor the project usage before demos. There is no paid upgrade configured by this project.
+Check current [Vercel daemon limits](https://vercel.com/docs/daemons/limits) and your Sites storage quotas before deploying. A free plan may not cover a continuously running scanner. Configure usage alerts and request rate limits for your deployment.
 
-See [Vercel daemon limits](https://vercel.com/docs/daemons/limits). Sites storage quotas depend on the connected account. No paid market-data API is needed.
+Run `scripts/cloud-smoke.ts` with your server-side Sites credentials to verify workspace isolation, persistence, transaction rollback and object storage. It creates and removes its own test data.
 
-## Verification and limits
-
-Run `scripts/cloud-smoke.ts` with server-side Sites credentials to verify owner isolation, persistence, atomic rollback and R2 readback. It creates and removes its own test rule. `scripts/migrate-receipts.ts` copies only confirmed historical receipts/evidence from local SQLite; it does not enable reporting bindings.
-
-Browser sessions identify workspaces; a connected wallet authorizes Gno rules but does not provide account recovery. Clearing cookies creates a new workspace. Telegram still needs a bot token. Gno-native market prices, liquidation heatmaps and a hackathon demo video remain outside this release.
+Browser sessions identify workspaces; connecting a wallet does not provide account recovery. Do not expose the storage service publicly or put its access token in browser code. Only confirmed signal evidence is intentionally public through the application API.

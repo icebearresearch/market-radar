@@ -13,3 +13,13 @@ test-results/
 
 bin/
 !.env.example
+
+# Local deployment identity and sensitive runtime artifacts
+services/sites-data/.openai/hosting.json
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.dpapi
+*.pem
+*.key

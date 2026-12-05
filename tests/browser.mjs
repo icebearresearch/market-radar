@@ -1,0 +1,47 @@
+import { chromium } from '@playwright/test';
+import assert from 'node:assert/strict';
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('http://127.0.0.1:4173');
+  await page.locator('tbody tr').first().waitFor();
+  assert.ok(await page.locator('tbody tr').count() >= 40);
+  await page.getByRole('button', { name: 'Create alert', exact: true }).click();
+  await page.getByLabel('Alert name', { exact: true }).fill('Browser acceptance');
+  await page.getByLabel('Price increase (%)', { exact: true }).fill('2');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create alert', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: /My alerts/ }).click();
+  await page.locator('.rule-row').filter({ hasText: 'Browser acceptance' }).waitFor();
+  await page.getByRole('button', { name: 'Edit Browser acceptance' }).click();
+  await page.getByLabel('Alert name', { exact: true }).fill('Edited acceptance');
+  await page.getByRole('button', { name: 'Save new version' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.locator('.rule-row').filter({ hasText: 'Edited acceptance' }).waitFor();
+  await page.getByRole('button', { name: 'Delete Edited acceptance' }).click();
+  await page.locator('.rule-row').filter({ hasText: 'Edited acceptance' }).waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Market radar', exact: true }).click();
+  await page.getByRole('button', { name: 'Scenario replay', exact: true }).click();
+  await page.locator('.alert-card').first().waitFor();
+  assert.ok(await page.locator('.replay-label').count() > 0);
+  await page.getByRole('button', { name: 'Open SOL detail', exact: true }).click();
+  await page.getByRole('dialog').waitFor();
+  assert.ok(await page.getByRole('dialog').getByText('Synthetic fixture', { exact: true }).isVisible());
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.getByRole('button', { name: 'Gno discovery', exact: true }).click();
+  await page.locator('.token-card').first().waitFor();
+  assert.equal(await page.locator('.token-card').count(), 12);
+  await page.locator('.token-card').first().click();
+  await page.getByText('Unknown · complete holder set not indexed').waitFor();
+  await page.getByRole('button', { name: 'Close details' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Market radar', exact: true }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  if (process.env.RADAR_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.RADAR_SCREENSHOT_DIR}/radar-mobile.png`, fullPage: true });
+  assert.deepEqual(errors, []);
+  process.stdout.write('PASS: live markets, rule create/edit/delete, replay, asset detail, Gno facts, mobile overflow, no browser errors\n');
+} finally { await browser.close(); }

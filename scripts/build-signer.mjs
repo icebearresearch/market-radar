@@ -1,0 +1,10 @@
+import { mkdirSync, mkdtempSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+const source=process.env.GNO_SOURCE_DIR??join(mkdtempSync(join(tmpdir(),'radar-gno-')),'gno');
+if(!existsSync(join(source,'go.mod')))execFileSync('git',['clone','--depth','1','--branch','v1.8.1','https://github.com/gnolang/gno.git',source],{stdio:'inherit'});
+const revision=execFileSync('git',['-C',source,'describe','--tags','--exact-match'],{encoding:'utf8'}).trim();
+if(revision!=='v1.8.1')throw new Error('Signer build requires the Gno v1.8.1 tag');
+mkdirSync('bin',{recursive:true});
+execFileSync(process.env.GO_BIN??'go',['build','-C',source,'-trimpath','-ldflags=-s -w','-o',resolve('bin/reporter'),resolve('tools/reporter/main.go'),resolve('tools/reporter/key_linux.go')],{stdio:'inherit',env:{...process.env,GOOS:'linux',GOARCH:'amd64',CGO_ENABLED:'0'}});

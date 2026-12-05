@@ -41,7 +41,7 @@ $radarTools = Join-Path $env:LOCALAPPDATA 'MarketRadar'
 New-Item -ItemType Directory -Force -Path $radarTools | Out-Null
 git clone --branch v1.8.1 --depth 1 https://github.com/gnolang/gno.git "$radarTools/gno"
 Push-Location "$radarTools/gno"
-go build -o "$radarTools/reporter.exe" "$radarSource/tools/reporter/main.go tools/reporter/key_windows.go"
+go build -o "$radarTools/reporter.exe" "$radarSource/tools/reporter/main.go" "$radarSource/tools/reporter/key_windows.go"
 Pop-Location
 $env:GNO_REPORTER_KEY_PATH = "$radarTools/reporter.dpapi"
 '{"action":"init"}' | & "$radarTools/reporter.exe"

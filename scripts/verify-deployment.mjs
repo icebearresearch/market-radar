@@ -6,7 +6,7 @@ async function request(path,method='GET',body){
  const response=await fetch(new URL(`/api/${path}`,origin),{method,headers:{'Content-Type':'application/json','X-Radar-Client':'browser',Origin:origin,...(cookie?{Cookie:cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const values=response.headers.getSetCookie().map(value=>value.split(';')[0]);
  if(values.length)cookie=[...new Map([...cookie.split('; ').filter(Boolean),...values].map(v=>[v.split('=')[0],v])).values()].join('; ');
- if(!response.ok)throw new Error(`${path}: HTTP ${response.status}`);
+ if(!response.ok){const error=await response.json().catch(()=>({error:'Request failed'}));throw new Error(`${path}: HTTP ${response.status}: ${error.error}`);}
  return response.status===204?null:response.json();
 }
 const snapshot=await request('snapshot?priceMinutes=5&volumeMinutes=5');
